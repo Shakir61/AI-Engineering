@@ -3,6 +3,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, computed_field
 from typing import Annotated, Literal
 import json
+from typing import Optional
 
 app = FastAPI()
 
@@ -33,7 +34,14 @@ class Patient(BaseModel):
             return "Overweight"
         else:
             return "Obesity"
-
+        
+class PatientUpdate(BaseModel):
+    name: Annotated[Optional[str], Field(description="Name of the patient", examples=["Sarah Ahmed"])]
+    city: Annotated[Optional[str], Field(description="City of residence", examples=["Cairo"])]
+    age: Annotated[Optional[int], Field(gt=0, lt=100, description="Age of the patient", examples=[28])]
+    gender: Annotated[Literal["Male", "Female", "Other"], Field(description="Gender of the patient", examples=["Female"])]
+    weight: Annotated[Optional[float], Field(description="Weight of the patient in kg", examples=[58.0])]
+    height: Annotated[Optional[float], Field(gt=0, description="Height of the patient in m", examples=[1.65])]
 def load_data():    # In this function we will load the patients.json data in a variable and return it
     with open('patients.json', 'r') as file:
         data = json.load(file)
