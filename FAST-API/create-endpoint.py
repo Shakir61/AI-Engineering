@@ -42,6 +42,7 @@ class PatientUpdate(BaseModel):
     gender: Annotated[Literal["Male", "Female", "Other"], Field(description="Gender of the patient", examples=["Female"])]
     weight: Annotated[Optional[float], Field(description="Weight of the patient in kg", examples=[58.0])]
     height: Annotated[Optional[float], Field(gt=0, description="Height of the patient in m", examples=[1.65])]
+    
 def load_data():    # In this function we will load the patients.json data in a variable and return it
     with open('patients.json', 'r') as file:
         data = json.load(file)
@@ -68,4 +69,46 @@ def create_patient(patient: Patient):
     
     return JSONResponse(status_code=201, content={'message': 'Patient created successfully', 'patient': patient.model_dump()})
         
+@app.put('/edit/{patient_id}')
+def update_patient(patient_id: str, patient_update: PatientUpdate):   # patient_body is request body.
     
+    data = load_data()  # Load existing patient data
+    if patient_id not in data: 
+        raise HTTPException(status_code=404, detail="Patient not found.")
+    
+    existing_patient_info = data[patient_id]
+    
+    # Converting the pydantic object into dictionary: 
+    patient_updated_info = patient_update.model_dump(exclude_unset=True)  # This will return a dictionary of the fields that were provided in the request body.
+    
+    for key, value in patient_updated_info.items():
+        existing_patient_info[key] = value  # Update the existing patient data with the new values
+        
+    # existing_patient_info -> pydantic object -> updated bmi + verdict -> pydantic object -> dict
+    existing_patient_info['id'] = patient_id
+    patient_pydantic_object = Patient(**existing_patient_info, id=patient_id)  # Create a new Patient object with the updated data  
+    
+    existing_patient_info = patient_pydantic_object.model_dump(exclude='id')  # Convert the updated Patient object back to a dictionary
+    
+    # add this dict to data: 
+    data[patient_id] = existing_patient_info # Update the patient data in the main data dictionary
+    
+    # save the updated data back to the JSON file: 
+    save_data(data)  # Save the updated patient data back to the JSON file
+    
+    return JSONResponse(status_code=200, content={'message': 'Patient updated successfully', 'patient': patient_pydantic_object.model_dump()})
+
+@app.delete('/delete/{patient_id}')
+def delete_patient(patient_id: str):
+    data = load_data() # Load existing patient 
+    
+    if patient_id not in data:
+        raise HTTPException(status_code=404, detail="Patient not found.")
+    
+    # Remove the patient from the data
+    del data[patient_id]
+    
+    save_data(data)  # Save the updated data back to the JSON file
+    
+    return JSONResponse(status_code=200, content={'message': 'Patient deleted successfully'})
+
